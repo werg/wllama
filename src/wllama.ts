@@ -213,8 +213,8 @@ export class Wllama {
   private hasEncoder: boolean = false;
   private decoderStartToken: number = -1;
 
-  // note: we overlay instead of using llama-server default_template_kwargs, because we cannot transfer complex data structure via GLUE
-  // overlay allow mixed data type or nested structure for kwargs
+  // the defaults are also the server's own (default_template_kwargs_keys/vals at load, as JSON texts), which is what
+  // scoring renders with; the overlay keeps them on chat requests, whose own kwargs win
   private chatTemplateKwargs: Record<string, any> = {};
 
   constructor(pathConfig: AssetsPathConfig, wllamaConfig: WllamaConfig = {}) {
@@ -644,6 +644,15 @@ export class Wllama {
         : undefined,
       kv_overrides_vals: params.kv_overrides
         ? Object.values(params.kv_overrides)
+        : undefined,
+      // the server's own defaults too, so every request it renders gets them (natlang's /v1/natlang/score items as
+      // well as chat), as llama-server's --chat-template-kwargs does; each value travels as its JSON text, which is
+      // how the server stores them
+      default_template_kwargs_keys: params.default_template_kwargs
+        ? Object.keys(params.default_template_kwargs)
+        : undefined,
+      default_template_kwargs_vals: params.default_template_kwargs
+        ? Object.values(params.default_template_kwargs).map((value) => JSON.stringify(value))
         : undefined,
       reasoning_budget_tokens: params.reasoning_budget_tokens,
       reasoning_budget_message: params.reasoning_budget_message,
