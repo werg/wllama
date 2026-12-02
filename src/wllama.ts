@@ -25,6 +25,9 @@ import type {
   GlueMsgScoreRes,
   GlueMsgSlotsRes,
   GlueMsgNativeStateRes,
+  GlueMsgNeuraleseInfoRes,
+  GlueMsgNativeStateWriteTextRes,
+  GlueMsgNativeStateCaptureRes,
   GlueMsgApplyTemplateRes,
   GlueMsgGetResultRes,
   GlueMsgLoadRes,
@@ -174,17 +177,69 @@ export interface WllamaCompat {
   wasm: string;
 }
 
+export interface NeuraleseInfo {
+  dialects: string[];
+  width: number;
+  context: number;
+  stream: boolean;
+  grad: boolean;
+  server: string;
+  native_state: {
+    enabled: boolean;
+    format?: string;
+    consumption_modes?: string[];
+    architecture?: string;
+    checkpoint_sha256?: string;
+    tokenizer_fingerprint?: string;
+    embedding_weight_sha256?: string;
+    production?: boolean;
+    role_marker_ids?: number[];
+  };
+  capabilities: string[];
+  [key: string]: unknown;
+}
+
+export interface NativeStateWriteTextRequest {
+  text: string;
+  type?: string;
+  messages?: unknown[];
+  tools?: unknown[];
+  prompt_token_ids?: number[];
+  prompt_segments?: unknown[];
+  reply_token_ids?: number[];
+  chat_template_kwargs?: Record<string, unknown>;
+}
+
+export interface NativeStateCaptureRequest {
+  prompt_token_ids?: number[];
+  prompt_segments?: unknown[];
+  reply_token_ids: number[];
+  select?: string;
+  type?: string;
+}
+
+export interface NativeStateWriteResult {
+  id: string;
+  state: Uint8Array;
+  meta: Record<string, unknown>;
+  source_text: string;
+  source_text_sha256: string;
+  source_capture: Record<string, unknown>;
+}
+
 export class Wllama {
   // The CacheManager and ModelManager are singleton, can be accessed by user
   public cacheManager: CacheManager;
   public modelManager: ModelManager;
-  /** Feature detection: `loraBlobs` means `lora_adapters` accepts GGUF blobs, `nativeStates` means `native_states` loads natlang native state spans, `natlangScore` means `createNatlangScore` is available, `slotState` means `saveSlot` / `restoreSlot` / `eraseSlot` / `applyTemplate` are available and completions accept `id_slot`, `nativeStateStore` means `putNativeState` / `getNativeState` are available. */
+  /** Feature detection: `loraBlobs` means `lora_adapters` accepts GGUF blobs, `nativeStates` means `native_states` loads natlang native state spans, `natlangScore` means `createNatlangScore` is available, `slotState` means `saveSlot` / `restoreSlot` / `eraseSlot` / `applyTemplate` are available and completions accept `id_slot`, `nativeStateStore` means `putNativeState` / `getNativeState` are available, `nativeStateWrite` means `writeTextNativeState` / `captureNativeState` are available, `neuraleseInfo` means `getNeuraleseInfo` is available. */
   public readonly capabilities = {
     loraBlobs: true,
     nativeStates: true,
     natlangScore: true,
     slotState: true,
     nativeStateStore: true,
+    nativeStateWrite: true,
+    neuraleseInfo: true,
   } as const;
 
   private slotFileId = 0;
@@ -990,6 +1045,104 @@ export class Wllama {
     }
     const state = await this.proxy.slotFileRead(filename);
     return { state, meta: JSON.parse(result.meta_json) };
+  }
+
+  /**
+   * Read this engine's `/v1/neuralese/info` metadata (native_state identity, role_marker_ids, capabilities).
+   */
+  async getNeuraleseInfo(): Promise<NeuraleseInfo> {
+    this.checkModelLoaded();
+    const result = await this.proxy.wllamaAction<GlueMsgNeuraleseInfoRes>(
+      'neuralese_info',
+      { _name: 'ninf_req' }
+    );
+    if (!result.success) {
+      throw new WllamaError('Failed to read neuralese info', 'inference_error');
+    }
+    return this.jsonDecode(result.data_json);
+  }
+
+  /**
+   * Force supplied text through the model's native producer adapter (as POST /v1/neuralese/native-states/write-text)
+   * and return the stored state's ID, safetensors bytes, metadata and source capture receipt.
+   */
+  async writeTextNativeState(
+    req: NativeStateWriteTextRequest
+  ): Promise<NativeStateWriteResult> {
+    this.checkModelLoaded();
+    const payload =
+      Object.keys(this.chatTemplateKwargs).length > 0 && req.chat_template_kwargs
+        ? {
+            ...req,
+            chat_template_kwargs: {
+              ...this.chatTemplateKwargs,
+              ...req.chat_template_kwargs,
+            },
+          }
+        : req;
+    const result =
+      await this.proxy.wllamaAction<GlueMsgNativeStateWriteTextRes>(
+        'native_state_write_text',
+        { _name: 'nswt_req', data_json: JSON.stringify(payload) }
+      );
+    if (!result.success) {
+      throw new WllamaError(
+        'Failed to start native state text write',
+        'inference_error'
+      );
+    }
+    const produced = await this.getSingleResult<{
+      id: string;
+      native_state: Record<string, unknown>;
+      source_text: string;
+      source_text_sha256: string;
+      source_capture: Record<string, unknown>;
+    }>(result.req_id, 'native state write-text');
+    const { state } = await this.getNativeState(produced.id);
+    return {
+      id: produced.id,
+      state,
+      meta: produced.native_state,
+      source_text: produced.source_text,
+      source_text_sha256: produced.source_text_sha256,
+      source_capture: produced.source_capture,
+    };
+  }
+
+  /**
+   * Capture a sampled reply span (or selected substring) in its own context (as POST /v1/neuralese/native-states/capture)
+   * and return the stored state's ID, safetensors bytes, metadata and source capture receipt.
+   */
+  async captureNativeState(
+    req: NativeStateCaptureRequest
+  ): Promise<NativeStateWriteResult> {
+    this.checkModelLoaded();
+    const result = await this.proxy.wllamaAction<GlueMsgNativeStateCaptureRes>(
+      'native_state_capture',
+      { _name: 'nscp_req', data_json: JSON.stringify(req) }
+    );
+    if (!result.success) {
+      throw new WllamaError(
+        'Failed to start native state capture',
+        'inference_error'
+      );
+    }
+    const produced = await this.getSingleResult<{
+      id: string;
+      native_state: Record<string, unknown>;
+      source_text: string;
+      source_text_sha256: string;
+      source_capture: Record<string, unknown>;
+    }>(result.req_id, 'native state capture');
+    const { state } = await this.getNativeState(produced.id);
+    return {
+      id: produced.id,
+      state,
+      meta: produced.native_state,
+      source_text: produced.source_text,
+      source_text_sha256: produced.source_text_sha256,
+      source_capture: produced.source_capture,
+    };
   }
 
   /**

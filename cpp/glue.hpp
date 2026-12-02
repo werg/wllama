@@ -704,6 +704,47 @@ struct glue_msg_native_state_res
   GLUE_FIELD(str, meta_json)
 };
 
+// GET /v1/neuralese/info JSON (native_state identity, role_marker_ids, capabilities)
+struct glue_msg_neuralese_info_req
+{
+  GLUE_HANDLER("ninf_req")
+};
+
+struct glue_msg_neuralese_info_res
+{
+  GLUE_HANDLER("ninf_res")
+  GLUE_FIELD(bool, success)
+  GLUE_FIELD(str, data_json)
+};
+
+// POST /v1/neuralese/native-states/write-text
+struct glue_msg_native_state_write_text_req
+{
+  GLUE_HANDLER("nswt_req")
+  GLUE_FIELD(str, data_json)
+};
+
+struct glue_msg_native_state_write_text_res
+{
+  GLUE_HANDLER("nswt_res")
+  GLUE_FIELD(bool, success)
+  GLUE_FIELD(int, req_id)
+};
+
+// POST /v1/neuralese/native-states/capture
+struct glue_msg_native_state_capture_req
+{
+  GLUE_HANDLER("nscp_req")
+  GLUE_FIELD(str, data_json)
+};
+
+struct glue_msg_native_state_capture_res
+{
+  GLUE_HANDLER("nscp_res")
+  GLUE_FIELD(bool, success)
+  GLUE_FIELD(int, req_id)
+};
+
 /////////
 
 struct glue_msg_apply_template_req

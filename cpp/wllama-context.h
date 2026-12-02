@@ -919,6 +919,44 @@ struct wllama_context
     return res;
   }
 
+  // same as the server's GET /v1/neuralese/info (omitting process/GGUF hashing unavailable in WASM)
+  glue_msg_neuralese_info_res action_neuralese_info(const char *req_raw)
+  {
+    PARSE_REQ(glue_msg_neuralese_info_req);
+    glue_msg_neuralese_info_res res;
+    res.success.value = true;
+    res.data_json.value = ctx_server.get_neuralese_info(/* include_rl_binding = */ false).dump();
+    return res;
+  }
+
+  // same as the server's POST /v1/neuralese/native-states/write-text
+  glue_msg_native_state_write_text_res action_native_state_write_text(const char *req_raw)
+  {
+    PARSE_REQ(glue_msg_native_state_write_text_req);
+    glue_msg_native_state_write_text_res res;
+    json body = json::parse(req.data_json.value);
+    auto rd = std::make_unique<server_response_reader>(ctx_server.get_response_reader());
+    server_task task = server_native_write_text_task(*meta, vocab, body, *rd);
+    rd->post_task(std::move(task));
+    res.success.value = true;
+    res.req_id.value = register_reader(std::move(rd));
+    return res;
+  }
+
+  // same as the server's POST /v1/neuralese/native-states/capture
+  glue_msg_native_state_capture_res action_native_state_capture(const char *req_raw)
+  {
+    PARSE_REQ(glue_msg_native_state_capture_req);
+    glue_msg_native_state_capture_res res;
+    json body = json::parse(req.data_json.value);
+    auto rd = std::make_unique<server_response_reader>(ctx_server.get_response_reader());
+    server_task task = server_native_capture_task(*meta, vocab, body, *rd);
+    rd->post_task(std::move(task));
+    res.success.value = true;
+    res.req_id.value = register_reader(std::move(rd));
+    return res;
+  }
+
   // same as the server's POST /apply-template
   glue_msg_apply_template_res action_apply_template(const char *req_raw)
   {

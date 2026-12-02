@@ -700,6 +700,87 @@ export const GLUE_MESSAGE_PROTOTYPES: { [name: string]: GlueMessageProto } = {
       }
     ]
   },
+  "ninf_req": {
+    "name": "ninf_req",
+    "structName": "glue_msg_neuralese_info_req",
+    "className": "GlueMsgNeuraleseInfoReq",
+    "fields": []
+  },
+  "ninf_res": {
+    "name": "ninf_res",
+    "structName": "glue_msg_neuralese_info_res",
+    "className": "GlueMsgNeuraleseInfoRes",
+    "fields": [
+      {
+        "type": "bool",
+        "name": "success",
+        "isNullable": false
+      },
+      {
+        "type": "str",
+        "name": "data_json",
+        "isNullable": false
+      }
+    ]
+  },
+  "nswt_req": {
+    "name": "nswt_req",
+    "structName": "glue_msg_native_state_write_text_req",
+    "className": "GlueMsgNativeStateWriteTextReq",
+    "fields": [
+      {
+        "type": "str",
+        "name": "data_json",
+        "isNullable": false
+      }
+    ]
+  },
+  "nswt_res": {
+    "name": "nswt_res",
+    "structName": "glue_msg_native_state_write_text_res",
+    "className": "GlueMsgNativeStateWriteTextRes",
+    "fields": [
+      {
+        "type": "bool",
+        "name": "success",
+        "isNullable": false
+      },
+      {
+        "type": "int",
+        "name": "req_id",
+        "isNullable": false
+      }
+    ]
+  },
+  "nscp_req": {
+    "name": "nscp_req",
+    "structName": "glue_msg_native_state_capture_req",
+    "className": "GlueMsgNativeStateCaptureReq",
+    "fields": [
+      {
+        "type": "str",
+        "name": "data_json",
+        "isNullable": false
+      }
+    ]
+  },
+  "nscp_res": {
+    "name": "nscp_res",
+    "structName": "glue_msg_native_state_capture_res",
+    "className": "GlueMsgNativeStateCaptureRes",
+    "fields": [
+      {
+        "type": "bool",
+        "name": "success",
+        "isNullable": false
+      },
+      {
+        "type": "int",
+        "name": "req_id",
+        "isNullable": false
+      }
+    ]
+  },
   "tmpl_req": {
     "name": "tmpl_req",
     "structName": "glue_msg_apply_template_req",
@@ -1023,6 +1104,44 @@ export interface GlueMsgNativeStateRes {
   meta_json: string;
 }
 
+// struct glue_msg_neuralese_info_req
+export interface GlueMsgNeuraleseInfoReq {
+  _name: "ninf_req";
+}
+
+// struct glue_msg_neuralese_info_res
+export interface GlueMsgNeuraleseInfoRes {
+  _name: "ninf_res";
+  success: boolean;
+  data_json: string;
+}
+
+// struct glue_msg_native_state_write_text_req
+export interface GlueMsgNativeStateWriteTextReq {
+  _name: "nswt_req";
+  data_json: string;
+}
+
+// struct glue_msg_native_state_write_text_res
+export interface GlueMsgNativeStateWriteTextRes {
+  _name: "nswt_res";
+  success: boolean;
+  req_id: number;
+}
+
+// struct glue_msg_native_state_capture_req
+export interface GlueMsgNativeStateCaptureReq {
+  _name: "nscp_req";
+  data_json: string;
+}
+
+// struct glue_msg_native_state_capture_res
+export interface GlueMsgNativeStateCaptureRes {
+  _name: "nscp_res";
+  success: boolean;
+  req_id: number;
+}
+
 // struct glue_msg_apply_template_req
 export interface GlueMsgApplyTemplateReq {
   _name: "tmpl_req";
@@ -1077,4 +1196,4 @@ export interface GlueMsgTestBackendOpsRes {
 }
 
 
-export type GlueMsg = GlueMsgError | GlueMsgLoadReq | GlueMsgLoadRes | GlueMsgCompletionReq | GlueMsgCompletionRes | GlueMsgEmbeddingReq | GlueMsgEmbeddingRes | GlueMsgRerankReq | GlueMsgRerankRes | GlueMsgSystemoneReq | GlueMsgSystemoneRes | GlueMsgScoreReq | GlueMsgScoreRes | GlueMsgSlotsReq | GlueMsgSlotsRes | GlueMsgNativeStateReq | GlueMsgNativeStateRes | GlueMsgApplyTemplateReq | GlueMsgApplyTemplateRes | GlueMsgGetResultReq | GlueMsgGetResultRes | GlueMsgCancelReq | GlueMsgCancelRes | GlueMsgTestBackendOpsReq | GlueMsgTestBackendOpsRes;
+export type GlueMsg = GlueMsgError | GlueMsgLoadReq | GlueMsgLoadRes | GlueMsgCompletionReq | GlueMsgCompletionRes | GlueMsgEmbeddingReq | GlueMsgEmbeddingRes | GlueMsgRerankReq | GlueMsgRerankRes | GlueMsgSystemoneReq | GlueMsgSystemoneRes | GlueMsgScoreReq | GlueMsgScoreRes | GlueMsgSlotsReq | GlueMsgSlotsRes | GlueMsgNativeStateReq | GlueMsgNativeStateRes | GlueMsgNeuraleseInfoReq | GlueMsgNeuraleseInfoRes | GlueMsgNativeStateWriteTextReq | GlueMsgNativeStateWriteTextRes | GlueMsgNativeStateCaptureReq | GlueMsgNativeStateCaptureRes | GlueMsgApplyTemplateReq | GlueMsgApplyTemplateRes | GlueMsgGetResultReq | GlueMsgGetResultRes | GlueMsgCancelReq | GlueMsgCancelRes | GlueMsgTestBackendOpsReq | GlueMsgTestBackendOpsRes;
