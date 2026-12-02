@@ -213,7 +213,12 @@ export interface NativeStateWriteTextRequest {
 export interface NativeStateCaptureRequest {
   prompt_token_ids?: number[];
   prompt_segments?: unknown[];
-  reply_token_ids: number[];
+  reply_token_ids?: number[];
+  messages?: unknown[];
+  tools?: unknown[];
+  text?: string;
+  reasoning?: string;
+  chat_template_kwargs?: Record<string, unknown>;
   select?: string;
   type?: string;
 }
@@ -1071,12 +1076,13 @@ export class Wllama {
   ): Promise<NativeStateWriteResult> {
     this.checkModelLoaded();
     const payload =
-      Object.keys(this.chatTemplateKwargs).length > 0 && req.chat_template_kwargs
+      Object.keys(this.chatTemplateKwargs).length > 0 ||
+      req.chat_template_kwargs
         ? {
             ...req,
             chat_template_kwargs: {
               ...this.chatTemplateKwargs,
-              ...req.chat_template_kwargs,
+              ...(req.chat_template_kwargs ?? {}),
             },
           }
         : req;
@@ -1117,9 +1123,20 @@ export class Wllama {
     req: NativeStateCaptureRequest
   ): Promise<NativeStateWriteResult> {
     this.checkModelLoaded();
+    const payload =
+      Object.keys(this.chatTemplateKwargs).length > 0 ||
+      req.chat_template_kwargs
+        ? {
+            ...req,
+            chat_template_kwargs: {
+              ...this.chatTemplateKwargs,
+              ...(req.chat_template_kwargs ?? {}),
+            },
+          }
+        : req;
     const result = await this.proxy.wllamaAction<GlueMsgNativeStateCaptureRes>(
       'native_state_capture',
-      { _name: 'nscp_req', data_json: JSON.stringify(req) }
+      { _name: 'nscp_req', data_json: JSON.stringify(payload) }
     );
     if (!result.success) {
       throw new WllamaError(
