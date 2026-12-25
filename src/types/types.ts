@@ -51,6 +51,16 @@ export interface LoadModelParams {
   reasoning?: boolean;
   image_min_tokens?: number;
   image_max_tokens?: number;
+  /**
+   * Multimodal projector GGUF (`mmproj.gguf`) loaded with the model, from a `path` inside the wasm FS or a `blob`.
+   * Enables inline image inputs (`image_url` / `image` content parts) and advertises `native.images: true`.
+   */
+  mmproj?: { path?: string; blob?: Blob };
+  /**
+   * Visual-presence-gated LoRA GGUF loaded with the model (`--visual-lora`).
+   * Runs at scale 0.0 for text-only prompts (bit-exact) and automatically activates at scale 1.0 for requests containing images.
+   */
+  visual_lora?: { path?: string; blob?: Blob };
   warmup?: boolean;
   no_kv_offload?: boolean;
   mmproj_offload?: boolean;

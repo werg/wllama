@@ -547,6 +547,7 @@ struct glue_msg_load_req
   GLUE_FIELD_NULLABLE(bool, lora_init_without_apply)
   GLUE_FIELD_NULLABLE(bool, lora_per_sequence)
   GLUE_FIELD_NULLABLE(arr_str, shared_basis_paths)
+  GLUE_FIELD_NULLABLE(str, visual_lora_path)
   GLUE_FIELD_NULLABLE(str, position_memory_path)
   GLUE_FIELD_NULLABLE(str, position_memory_scope)
   GLUE_FIELD_NULLABLE(int, position_memory_top_k)

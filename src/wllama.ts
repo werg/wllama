@@ -185,8 +185,16 @@ export interface NeuraleseInfo {
   stream: boolean;
   grad: boolean;
   server: string;
+  'native.images'?: boolean;
+  vision_bridge?: {
+    mmproj_loaded?: boolean;
+    visual_lora_loaded?: boolean;
+    [key: string]: unknown;
+  };
   native?: {
     shared_basis_lora?: boolean;
+    images?: boolean;
+    visual_lora?: boolean;
     [key: string]: unknown;
   };
   position_memory?: Record<string, unknown>;
@@ -253,6 +261,9 @@ export class Wllama {
     neuraleseInfo: true,
     sharedBasisLora: true,
     positionMemory: true,
+    images: true,
+    mmproj: true,
+    visualLora: true,
   } as const;
 
   private slotFileId = 0;
@@ -636,6 +647,41 @@ export class Wllama {
         );
       }
     }
+    let mmprojPath: string | undefined = modelFiles.mmproj
+      ? `/models/${MMPROJ_FILE_NAME}`
+      : undefined;
+    if (params.mmproj) {
+      if (params.mmproj.blob) {
+        if (params.mmproj.blob.size === 0) {
+          throw new WllamaError('mmproj is an empty Blob', 'load_error');
+        }
+        const name = modelFiles.mmproj ? 'mmproj-explicit.gguf' : MMPROJ_FILE_NAME;
+        sideFiles.push({ name, blob: params.mmproj.blob });
+        mmprojPath = `models/${name}`;
+      } else if (params.mmproj.path) {
+        mmprojPath = params.mmproj.path;
+      } else {
+        throw new WllamaError('mmproj needs a path or a blob', 'load_error');
+      }
+    }
+    let visualLoraPath: string | undefined;
+    if (params.visual_lora) {
+      if (params.visual_lora.blob) {
+        if (params.visual_lora.blob.size === 0) {
+          throw new WllamaError('visual_lora is an empty Blob', 'load_error');
+        }
+        const name = 'visual-lora.gguf';
+        sideFiles.push({ name, blob: params.visual_lora.blob });
+        visualLoraPath = `models/${name}`;
+      } else if (params.visual_lora.path) {
+        visualLoraPath = params.visual_lora.path;
+      } else {
+        throw new WllamaError(
+          'visual_lora needs a path or a blob',
+          'load_error'
+        );
+      }
+    }
     let positionMemoryPath: string | undefined;
     if (params.position_memory) {
       if (params.position_memory.blob) {
@@ -696,9 +742,7 @@ export class Wllama {
       n_ctx: params.n_ctx ?? 1024,
       n_threads: this.useMultiThread ? nbThreads : 1,
       n_ctx_auto: false, // not supported for now
-      mmproj_path: modelFiles.mmproj
-        ? `/models/${MMPROJ_FILE_NAME}`
-        : undefined,
+      mmproj_path: mmprojPath,
       model_paths: modelFiles.llm.map((f) => `models/${f.name}`),
       embeddings: params.embeddings,
       offload_kqv: params.offload_kqv,
@@ -738,6 +782,7 @@ export class Wllama {
       lora_init_without_apply: params.lora_init_without_apply,
       lora_per_sequence: params.lora_per_sequence,
       shared_basis_paths: sharedBasisPaths.length ? sharedBasisPaths : undefined,
+      visual_lora_path: visualLoraPath,
       position_memory_path: positionMemoryPath,
       position_memory_scope: params.position_memory?.scope,
       position_memory_top_k: params.position_memory?.top_k,
@@ -1539,11 +1584,43 @@ export class Wllama {
     }
   }
 
+  private decodeDataUrlBase64(url: string): ArrayBuffer {
+    const comma = url.indexOf(',');
+    const b64 = comma >= 0 ? url.slice(comma + 1) : url;
+    if (typeof atob === 'function') {
+      const bin = atob(b64);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) {
+        out[i] = bin.charCodeAt(i);
+      }
+      return out.buffer;
+    }
+    const buf = (globalThis as any).Buffer.from(b64, 'base64');
+    return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+  }
+
   private prepareMultimodalInput(params: ChatCompletionParams): {
     params: ChatCompletionParams;
     files: ArrayBuffer[];
   } {
     const msg = params.messages;
+    let hasRawBinaryMedia = false;
+    for (const m of msg) {
+      if (Array.isArray(m.content)) {
+        for (const c of m.content) {
+          if (c.type === 'image' || c.type === 'audio') {
+            hasRawBinaryMedia = true;
+            break;
+          }
+        }
+      }
+      if (hasRawBinaryMedia) break;
+    }
+    // Forward OpenAI `image_url` data-URL parts directly into server-context's `oaicompat_chat_params_parse` -> `mtmd`.
+    if (!hasRawBinaryMedia) {
+      return { params, files: [] };
+    }
+
     const msgNew: typeof msg = [];
     const files: ArrayBuffer[] = [];
     for (const m of msg) {
@@ -1553,6 +1630,18 @@ export class Wllama {
           if (c.type === 'text' || c.type === 'native_state') {
             // no transform for text content and native states
             newContent.push(c);
+          } else if (c.type === 'image_url') {
+            if (!this.mediaMarker) {
+              throw new WllamaError(
+                'Media marker is undefined',
+                'inference_error'
+              );
+            }
+            files.push(this.decodeDataUrlBase64(c.image_url.url));
+            newContent.push({
+              type: 'text',
+              text: this.mediaMarker,
+            });
           } else {
             // replace multimodal input with media marker
             if (!this.mediaMarker) {

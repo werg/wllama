@@ -300,12 +300,11 @@ struct wllama_context
 
     if (is_chat)
     {
-      std::vector<raw_buffer> dummy_files; // unused
       json body_parsed = oaicompat_chat_params_parse(
           vocab,
           body,
           meta->chat_params,
-          dummy_files,
+          files,
           chat_session);
       body = std::move(body_parsed);
       res_type = TASK_RESPONSE_TYPE_OAI_CHAT;
@@ -573,6 +572,16 @@ struct wllama_context
         params.lora_adapters.push_back(std::move(info));
       }
       params.lora_per_sequence = true;
+      params.lora_init_without_apply = true;
+    }
+    if (req.visual_lora_path.not_null() && !req.visual_lora_path.value.empty())
+    {
+      common_adapter_lora_info info;
+      info.path = req.visual_lora_path.value;
+      info.scale = 0.0f;
+      info.ptr = nullptr;
+      info.is_visual_lora = true;
+      params.lora_adapters.push_back(std::move(info));
       params.lora_init_without_apply = true;
     }
     if (req.position_memory_path.not_null())

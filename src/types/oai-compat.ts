@@ -12,6 +12,14 @@ export interface ChatCompletionMessageImage {
   data: ArrayBuffer;
 }
 
+export interface ChatCompletionMessageImageUrl {
+  type: 'image_url';
+  image_url: {
+    url: string;
+    detail?: 'auto' | 'low' | 'high' | string;
+  };
+}
+
 export interface ChatCompletionMessageAudio {
   type: 'audio';
   data: ArrayBuffer;
@@ -26,6 +34,7 @@ export interface ChatCompletionMessageNativeState {
 export type ChatCompletionMessageContent =
   | ChatCompletionMessageText
   | ChatCompletionMessageImage
+  | ChatCompletionMessageImageUrl
   | ChatCompletionMessageAudio
   | ChatCompletionMessageNativeState;
 
