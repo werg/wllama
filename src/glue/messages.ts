@@ -269,6 +269,36 @@ export const GLUE_MESSAGE_PROTOTYPES: { [name: string]: GlueMessageProto } = {
         "isNullable": true
       },
       {
+        "type": "bool",
+        "name": "lora_per_sequence",
+        "isNullable": true
+      },
+      {
+        "type": "arr_str",
+        "name": "shared_basis_paths",
+        "isNullable": true
+      },
+      {
+        "type": "str",
+        "name": "position_memory_path",
+        "isNullable": true
+      },
+      {
+        "type": "str",
+        "name": "position_memory_scope",
+        "isNullable": true
+      },
+      {
+        "type": "int",
+        "name": "position_memory_top_k",
+        "isNullable": true
+      },
+      {
+        "type": "float",
+        "name": "position_memory_threshold",
+        "isNullable": true
+      },
+      {
         "type": "arr_str",
         "name": "native_state_paths",
         "isNullable": true
@@ -781,6 +811,60 @@ export const GLUE_MESSAGE_PROTOTYPES: { [name: string]: GlueMessageProto } = {
       }
     ]
   },
+  "pmem_req": {
+    "name": "pmem_req",
+    "structName": "glue_msg_position_memory_req",
+    "className": "GlueMsgPositionMemoryReq",
+    "fields": [
+      {
+        "type": "str",
+        "name": "action",
+        "isNullable": false
+      },
+      {
+        "type": "str",
+        "name": "path",
+        "isNullable": true
+      },
+      {
+        "type": "str",
+        "name": "scope",
+        "isNullable": true
+      },
+      {
+        "type": "int",
+        "name": "top_k",
+        "isNullable": true
+      },
+      {
+        "type": "float",
+        "name": "threshold",
+        "isNullable": true
+      },
+      {
+        "type": "bool",
+        "name": "enabled",
+        "isNullable": true
+      }
+    ]
+  },
+  "pmem_res": {
+    "name": "pmem_res",
+    "structName": "glue_msg_position_memory_res",
+    "className": "GlueMsgPositionMemoryRes",
+    "fields": [
+      {
+        "type": "bool",
+        "name": "success",
+        "isNullable": false
+      },
+      {
+        "type": "str",
+        "name": "data_json",
+        "isNullable": false
+      }
+    ]
+  },
   "tmpl_req": {
     "name": "tmpl_req",
     "structName": "glue_msg_apply_template_req",
@@ -962,6 +1046,12 @@ export interface GlueMsgLoadReq {
   lora_paths?: string[] | undefined;
   lora_scales?: number[] | undefined;
   lora_init_without_apply?: boolean | undefined;
+  lora_per_sequence?: boolean | undefined;
+  shared_basis_paths?: string[] | undefined;
+  position_memory_path?: string | undefined;
+  position_memory_scope?: string | undefined;
+  position_memory_top_k?: number | undefined;
+  position_memory_threshold?: number | undefined;
   native_state_paths?: string[] | undefined;
   spec_draft_model?: string | undefined;
   spec_draft_ngl?: number | undefined;
@@ -1142,6 +1232,24 @@ export interface GlueMsgNativeStateCaptureRes {
   req_id: number;
 }
 
+// struct glue_msg_position_memory_req
+export interface GlueMsgPositionMemoryReq {
+  _name: "pmem_req";
+  action: string;
+  path?: string | undefined;
+  scope?: string | undefined;
+  top_k?: number | undefined;
+  threshold?: number | undefined;
+  enabled?: boolean | undefined;
+}
+
+// struct glue_msg_position_memory_res
+export interface GlueMsgPositionMemoryRes {
+  _name: "pmem_res";
+  success: boolean;
+  data_json: string;
+}
+
 // struct glue_msg_apply_template_req
 export interface GlueMsgApplyTemplateReq {
   _name: "tmpl_req";
@@ -1196,4 +1304,4 @@ export interface GlueMsgTestBackendOpsRes {
 }
 
 
-export type GlueMsg = GlueMsgError | GlueMsgLoadReq | GlueMsgLoadRes | GlueMsgCompletionReq | GlueMsgCompletionRes | GlueMsgEmbeddingReq | GlueMsgEmbeddingRes | GlueMsgRerankReq | GlueMsgRerankRes | GlueMsgSystemoneReq | GlueMsgSystemoneRes | GlueMsgScoreReq | GlueMsgScoreRes | GlueMsgSlotsReq | GlueMsgSlotsRes | GlueMsgNativeStateReq | GlueMsgNativeStateRes | GlueMsgNeuraleseInfoReq | GlueMsgNeuraleseInfoRes | GlueMsgNativeStateWriteTextReq | GlueMsgNativeStateWriteTextRes | GlueMsgNativeStateCaptureReq | GlueMsgNativeStateCaptureRes | GlueMsgApplyTemplateReq | GlueMsgApplyTemplateRes | GlueMsgGetResultReq | GlueMsgGetResultRes | GlueMsgCancelReq | GlueMsgCancelRes | GlueMsgTestBackendOpsReq | GlueMsgTestBackendOpsRes;
+export type GlueMsg = GlueMsgError | GlueMsgLoadReq | GlueMsgLoadRes | GlueMsgCompletionReq | GlueMsgCompletionRes | GlueMsgEmbeddingReq | GlueMsgEmbeddingRes | GlueMsgRerankReq | GlueMsgRerankRes | GlueMsgSystemoneReq | GlueMsgSystemoneRes | GlueMsgScoreReq | GlueMsgScoreRes | GlueMsgSlotsReq | GlueMsgSlotsRes | GlueMsgNativeStateReq | GlueMsgNativeStateRes | GlueMsgNeuraleseInfoReq | GlueMsgNeuraleseInfoRes | GlueMsgNativeStateWriteTextReq | GlueMsgNativeStateWriteTextRes | GlueMsgNativeStateCaptureReq | GlueMsgNativeStateCaptureRes | GlueMsgPositionMemoryReq | GlueMsgPositionMemoryRes | GlueMsgApplyTemplateReq | GlueMsgApplyTemplateRes | GlueMsgGetResultReq | GlueMsgGetResultRes | GlueMsgCancelReq | GlueMsgCancelRes | GlueMsgTestBackendOpsReq | GlueMsgTestBackendOpsRes;

@@ -66,6 +66,22 @@ export interface LoadModelParams {
    */
   lora_adapters?: { path?: string; blob?: Blob; scale?: number }[];
   lora_init_without_apply?: boolean;
+  lora_per_sequence?: boolean;
+  /**
+   * Shared-Basis LoRA basis GGUF adapters loaded with the model (implies `lora_per_sequence`).
+   * Requests supply per-sequence core files via `x_natlang_adapters` / `lora` `shared_basis_cores`.
+   */
+  shared_basis_adapters?: { path?: string; blob?: Blob }[];
+  /**
+   * Position-Memory GGUF artifact bundle loaded with the model (PositionReader + KB + FFN HyperLoRA + optional FWEM memory-token reader).
+   */
+  position_memory?: {
+    path?: string;
+    blob?: Blob;
+    scope?: string;
+    top_k?: number;
+    threshold?: number;
+  };
   /**
    * natlang native state spans (GGUF, llama.cpp `common/native-state.h`) loaded with the model, each from a `path` inside the wasm FS or a `blob`. A chat message content part `{ type: 'native_state', id }` consumes the state with that ID.
    */

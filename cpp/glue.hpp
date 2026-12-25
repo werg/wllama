@@ -545,6 +545,12 @@ struct glue_msg_load_req
   GLUE_FIELD_NULLABLE(arr_str, lora_paths)
   GLUE_FIELD_NULLABLE(arr_float, lora_scales)
   GLUE_FIELD_NULLABLE(bool, lora_init_without_apply)
+  GLUE_FIELD_NULLABLE(bool, lora_per_sequence)
+  GLUE_FIELD_NULLABLE(arr_str, shared_basis_paths)
+  GLUE_FIELD_NULLABLE(str, position_memory_path)
+  GLUE_FIELD_NULLABLE(str, position_memory_scope)
+  GLUE_FIELD_NULLABLE(int, position_memory_top_k)
+  GLUE_FIELD_NULLABLE(float, position_memory_threshold)
   GLUE_FIELD_NULLABLE(arr_str, native_state_paths)
   GLUE_FIELD_NULLABLE(str, spec_draft_model)
   GLUE_FIELD_NULLABLE(int, spec_draft_ngl)
@@ -743,6 +749,25 @@ struct glue_msg_native_state_capture_res
   GLUE_HANDLER("nscp_res")
   GLUE_FIELD(bool, success)
   GLUE_FIELD(int, req_id)
+};
+
+// Position-Memory live management: action "load" | "set_enabled" | "health"
+struct glue_msg_position_memory_req
+{
+  GLUE_HANDLER("pmem_req")
+  GLUE_FIELD(str, action)
+  GLUE_FIELD_NULLABLE(str, path)
+  GLUE_FIELD_NULLABLE(str, scope)
+  GLUE_FIELD_NULLABLE(int, top_k)
+  GLUE_FIELD_NULLABLE(float, threshold)
+  GLUE_FIELD_NULLABLE(bool, enabled)
+};
+
+struct glue_msg_position_memory_res
+{
+  GLUE_HANDLER("pmem_res")
+  GLUE_FIELD(bool, success)
+  GLUE_FIELD(str, data_json)
 };
 
 /////////

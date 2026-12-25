@@ -28,6 +28,7 @@ import type {
   GlueMsgNeuraleseInfoRes,
   GlueMsgNativeStateWriteTextRes,
   GlueMsgNativeStateCaptureRes,
+  GlueMsgPositionMemoryRes,
   GlueMsgApplyTemplateRes,
   GlueMsgGetResultRes,
   GlueMsgLoadRes,
@@ -184,6 +185,11 @@ export interface NeuraleseInfo {
   stream: boolean;
   grad: boolean;
   server: string;
+  native?: {
+    shared_basis_lora?: boolean;
+    [key: string]: unknown;
+  };
+  position_memory?: Record<string, unknown>;
   native_state: {
     enabled: boolean;
     format?: string;
@@ -236,7 +242,7 @@ export class Wllama {
   // The CacheManager and ModelManager are singleton, can be accessed by user
   public cacheManager: CacheManager;
   public modelManager: ModelManager;
-  /** Feature detection: `loraBlobs` means `lora_adapters` accepts GGUF blobs, `nativeStates` means `native_states` loads natlang native state spans, `natlangScore` means `createNatlangScore` is available, `slotState` means `saveSlot` / `restoreSlot` / `eraseSlot` / `applyTemplate` are available and completions accept `id_slot`, `nativeStateStore` means `putNativeState` / `getNativeState` are available, `nativeStateWrite` means `writeTextNativeState` / `captureNativeState` are available, `neuraleseInfo` means `getNeuraleseInfo` is available. */
+  /** Feature detection: `loraBlobs` means `lora_adapters` accepts GGUF blobs, `nativeStates` means `native_states` loads natlang native state spans, `natlangScore` means `createNatlangScore` is available, `slotState` means `saveSlot` / `restoreSlot` / `eraseSlot` / `applyTemplate` are available and completions accept `id_slot`, `nativeStateStore` means `putNativeState` / `getNativeState` are available, `nativeStateWrite` means `writeTextNativeState` / `captureNativeState` are available, `neuraleseInfo` means `getNeuraleseInfo` is available, `sharedBasisLora` means `shared_basis_adapters` and per-request `shared_basis_cores` are available, `positionMemory` means `position_memory`, `loadPositionMemory`, `setPositionMemoryEnabled` and `x_natlang_position_memory` are available. */
   public readonly capabilities = {
     loraBlobs: true,
     nativeStates: true,
@@ -245,6 +251,8 @@ export class Wllama {
     nativeStateStore: true,
     nativeStateWrite: true,
     neuraleseInfo: true,
+    sharedBasisLora: true,
+    positionMemory: true,
   } as const;
 
   private slotFileId = 0;
@@ -607,6 +615,43 @@ export class Wllama {
         );
       }
     }
+    const sharedBasisPaths: string[] = [];
+    for (const [i, basis] of (params.shared_basis_adapters ?? []).entries()) {
+      if (basis.blob) {
+        if (basis.blob.size === 0) {
+          throw new WllamaError(
+            `Shared-basis adapter ${i} is an empty Blob`,
+            'load_error'
+          );
+        }
+        const name = `shared-basis-${padDigits(i + 1, 5)}.gguf`;
+        sideFiles.push({ name, blob: basis.blob });
+        sharedBasisPaths.push(`models/${name}`);
+      } else if (basis.path) {
+        sharedBasisPaths.push(basis.path);
+      } else {
+        throw new WllamaError(
+          `Shared-basis adapter ${i} needs a path or a blob`,
+          'load_error'
+        );
+      }
+    }
+    let positionMemoryPath: string | undefined;
+    if (params.position_memory) {
+      if (params.position_memory.blob) {
+        if (params.position_memory.blob.size === 0) {
+          throw new WllamaError(
+            'Position-Memory bundle is an empty Blob',
+            'load_error'
+          );
+        }
+        const name = 'position-memory.gguf';
+        sideFiles.push({ name, blob: params.position_memory.blob });
+        positionMemoryPath = `models/${name}`;
+      } else if (params.position_memory.path) {
+        positionMemoryPath = params.position_memory.path;
+      }
+    }
     const statePaths: string[] = [];
     for (const [i, state] of (params.native_states ?? []).entries()) {
       if (state.blob) {
@@ -691,6 +736,12 @@ export class Wllama {
       lora_paths: params.lora_adapters ? loraPaths : undefined,
       lora_scales: params.lora_adapters?.map((a) => a.scale ?? 1.0),
       lora_init_without_apply: params.lora_init_without_apply,
+      lora_per_sequence: params.lora_per_sequence,
+      shared_basis_paths: sharedBasisPaths.length ? sharedBasisPaths : undefined,
+      position_memory_path: positionMemoryPath,
+      position_memory_scope: params.position_memory?.scope,
+      position_memory_top_k: params.position_memory?.top_k,
+      position_memory_threshold: params.position_memory?.threshold,
       native_state_paths: params.native_states ? statePaths : undefined,
       spec_draft_model: params.spec_draft_model,
       spec_draft_ngl: params.spec_draft_ngl,
@@ -1160,6 +1211,90 @@ export class Wllama {
       source_text_sha256: produced.source_text_sha256,
       source_capture: produced.source_capture,
     };
+  }
+
+  /**
+   * Stage a Shared-Basis LoRA core file (`.safetensors` or `.gguf`) into the in-memory WASM filesystem
+   * and return its virtual path for passing in `x_natlang_adapters` / `lora` `shared_basis_cores`.
+   */
+  async putSharedBasisCore(
+    coreBytes: Uint8Array | Blob,
+    filename?: string
+  ): Promise<string> {
+    this.checkModelLoaded();
+    const bytes =
+      coreBytes instanceof Uint8Array
+        ? coreBytes
+        : new Uint8Array(await coreBytes.arrayBuffer());
+    const name = filename ?? `sb-core-${++this.slotFileId}.safetensors`;
+    await this.proxy.slotFileWrite(name, bytes);
+    return `/slots/${name}`;
+  }
+
+  /**
+   * Load (or replace) a Position-Memory GGUF artifact bundle dynamically after model load.
+   * Pass `null` to detach Position-Memory. Returns the live `position_memory` health payload or `null`.
+   */
+  async loadPositionMemory(
+    source: Uint8Array | Blob | string | null,
+    opts?: { scope?: string; top_k?: number; threshold?: number }
+  ): Promise<Record<string, unknown> | null> {
+    this.checkModelLoaded();
+    let path = '';
+    if (typeof source === 'string') {
+      path = source;
+    } else if (source !== null) {
+      const bytes =
+        source instanceof Uint8Array
+          ? source
+          : new Uint8Array(await source.arrayBuffer());
+      const name = `position-memory-${++this.slotFileId}.gguf`;
+      await this.proxy.slotFileWrite(name, bytes);
+      path = `/slots/${name}`;
+    }
+    const result = await this.proxy.wllamaAction<GlueMsgPositionMemoryRes>(
+      'position_memory',
+      {
+        _name: 'pmem_req',
+        action: 'load',
+        path,
+        scope: opts?.scope,
+        top_k: opts?.top_k,
+        threshold: opts?.threshold,
+      }
+    );
+    if (!result.success) {
+      throw new WllamaError(
+        'Failed to load Position-Memory bundle',
+        'load_error'
+      );
+    }
+    return this.jsonDecode(result.data_json);
+  }
+
+  /**
+   * Toggle Position-Memory globally on/off for this loaded wllama instance.
+   * Per-request overrides are also supported via `x_natlang_position_memory` on completions.
+   */
+  async setPositionMemoryEnabled(
+    enabled: boolean
+  ): Promise<Record<string, unknown> | null> {
+    this.checkModelLoaded();
+    const result = await this.proxy.wllamaAction<GlueMsgPositionMemoryRes>(
+      'position_memory',
+      {
+        _name: 'pmem_req',
+        action: 'set_enabled',
+        enabled,
+      }
+    );
+    if (!result.success) {
+      throw new WllamaError(
+        'Failed to toggle Position-Memory (is Position-Memory loaded?)',
+        'inference_error'
+      );
+    }
+    return this.jsonDecode(result.data_json);
   }
 
   /**

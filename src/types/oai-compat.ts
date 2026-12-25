@@ -108,6 +108,22 @@ export type ChatCompletionMessage =
 
 // Request params
 
+export interface LoraAdapterRequestEntry {
+  id?: number | string;
+  adapter_id?: number;
+  scale?: number;
+  shared_basis_cores?: string;
+}
+
+export interface PositionMemoryTelemetry {
+  position_memory_active: boolean;
+  position_memory_hits: number;
+  position_memory_tokens: number;
+  memory_token_reads: number;
+  ffn_lora_active: boolean;
+  ffn_lora_rank: number;
+}
+
 export type ChatCompletionParams = {
   messages: ChatCompletionMessage[];
   stream?: boolean;
@@ -140,6 +156,9 @@ export type ChatCompletionParams = {
   return_tokens?: boolean;
   timings_per_token?: boolean;
   return_progress?: boolean;
+  lora?: LoraAdapterRequestEntry[];
+  x_natlang_adapters?: LoraAdapterRequestEntry[];
+  x_natlang_position_memory?: boolean;
 } & SamplingParams;
 
 // Response types----------
@@ -189,6 +208,7 @@ export interface ChatCompletionResponse {
   usage: ChatCompletionUsage;
   system_fingerprint?: string;
   service_tier?: string;
+  x_natlang_position_memory?: PositionMemoryTelemetry;
 }
 
 // Streaming response types
@@ -241,6 +261,7 @@ export interface ChatCompletionChunk {
   usage?: ChatCompletionUsage | null;
   timings?: ResultTimings;
   prompt_progress?: ChatMessagePromptProgress;
+  x_natlang_position_memory?: PositionMemoryTelemetry;
 }
 
 // Raw (text) completion
@@ -268,6 +289,9 @@ export type RawCompletionParams = {
   cache_prompt?: boolean;
   /** the slot that serves the request (default: any idle slot) */
   id_slot?: number;
+  lora?: LoraAdapterRequestEntry[];
+  x_natlang_adapters?: LoraAdapterRequestEntry[];
+  x_natlang_position_memory?: boolean;
 } & SamplingParams;
 
 export interface RawCompletionChoice {
@@ -292,6 +316,7 @@ export interface RawCompletionResponse {
   usage: ChatCompletionUsage;
   system_fingerprint?: string;
   timings?: ResultTimings;
+  x_natlang_position_memory?: PositionMemoryTelemetry;
 }
 
 /** One chunk when stream=true */
@@ -309,6 +334,7 @@ export interface RawCompletionChunk {
   usage?: ChatCompletionUsage | null;
   timings?: ResultTimings;
   prompt_progress?: ChatMessagePromptProgress;
+  x_natlang_position_memory?: PositionMemoryTelemetry;
 }
 
 // Embeddings

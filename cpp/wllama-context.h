@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <cmath>
 #include <fstream>
+#include <limits>
 #include <unordered_map>
 
 #include "llama.h"
@@ -556,6 +557,32 @@ struct wllama_context
     }
     if (req.lora_init_without_apply.not_null())
       params.lora_init_without_apply = req.lora_init_without_apply.value;
+    if (req.lora_per_sequence.not_null())
+    {
+      params.lora_per_sequence = req.lora_per_sequence.value;
+      if (params.lora_per_sequence)
+        params.lora_init_without_apply = true;
+    }
+    if (req.shared_basis_paths.not_null() && !req.shared_basis_paths.arr.empty())
+    {
+      for (const auto &sb_path : req.shared_basis_paths.arr)
+      {
+        common_adapter_lora_info info;
+        info.path = sb_path;
+        info.scale = 0.0f;
+        params.lora_adapters.push_back(std::move(info));
+      }
+      params.lora_per_sequence = true;
+      params.lora_init_without_apply = true;
+    }
+    if (req.position_memory_path.not_null())
+      params.position_memory_dir = req.position_memory_path.value;
+    if (req.position_memory_scope.not_null())
+      params.position_memory_scope = req.position_memory_scope.value;
+    if (req.position_memory_top_k.not_null())
+      params.position_memory_top_k = req.position_memory_top_k.value;
+    if (req.position_memory_threshold.not_null())
+      params.position_memory_threshold = req.position_memory_threshold.value;
     if (req.native_state_paths.not_null())
       params.native_states = req.native_state_paths.arr;
 
@@ -954,6 +981,40 @@ struct wllama_context
     rd->post_task(std::move(task));
     res.success.value = true;
     res.req_id.value = register_reader(std::move(rd));
+    return res;
+  }
+
+  // Position-Memory live management: load / set_enabled / health
+  glue_msg_position_memory_res action_position_memory(const char *req_raw)
+  {
+    PARSE_REQ(glue_msg_position_memory_req);
+    glue_msg_position_memory_res res;
+    const std::string &action = req.action.value;
+    if (action == "load")
+    {
+      const std::string path = req.path.not_null() ? req.path.value : std::string();
+      const std::string scope = req.scope.not_null() ? req.scope.value : std::string();
+      const int32_t top_k = req.top_k.not_null() ? req.top_k.value : 0;
+      const float threshold = req.threshold.not_null()
+                                  ? req.threshold.value
+                                  : std::numeric_limits<float>::quiet_NaN();
+      res.success.value = ctx_server.load_position_memory(path, scope, top_k, threshold);
+    }
+    else if (action == "set_enabled")
+    {
+      const bool enabled = req.enabled.not_null() ? req.enabled.value : true;
+      res.success.value = ctx_server.set_position_memory_enabled(enabled);
+    }
+    else if (action == "health")
+    {
+      res.success.value = true;
+    }
+    else
+    {
+      throw app_exception("Invalid position_memory action: " + action);
+    }
+    const json health = ctx_server.get_position_memory_health();
+    res.data_json.value = health.is_null() ? "null" : health.dump();
     return res;
   }
 
